@@ -453,12 +453,13 @@ int8_t RegionAU915AlternateDr( AlternateDrParams_t* alternateDr );
 void RegionAU915CalcBackOff( CalcBackOffParams_t* calcBackOff );
 
 /*!
- * \brief Searches and set the next random available channel
+ * \brief Selects an available channel or reports the remaining wait.
  *
- * \param [OUT] channel Next channel to use for TX.
+ * \param [IN] nextChanParams Pointer to the channel selection parameters.
  *
- * \param [OUT] time Time to wait for the next transmission according to the duty
- *              cycle.
+ * \param [OUT] channel Valid only on success with zero wait time.
+ *
+ * \param [OUT] time A positive delay in ms means call again after that delay.
  *
  * \param [OUT] aggregatedTimeOff Updates the aggregated time off.
  *
