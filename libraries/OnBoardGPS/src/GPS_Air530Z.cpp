@@ -4,13 +4,12 @@
 static String calchecksum(String cmd)
 {
 	uint8_t checksum=cmd[1];
-	char temp[5];
+	char temp[sizeof("*00\r\n")];
 	for(int i=2;i<cmd.length();i++)
 	{
 		checksum^=cmd[i];
 	}
-	memset(temp,0,5);
-	sprintf(temp, "*%02X\r\n", checksum);
+	snprintf(temp, sizeof(temp), "*%02X\r\n", (unsigned)checksum);
 	cmd += temp;
 	return cmd;
 }
@@ -257,7 +256,7 @@ String Air530ZClass::getNMEA()
 				nmea += c;
 				index = GPSSerial.readBytesUntil('\r',buff,127);
 				buff[index]=0;
-				if(buff[index-3]!='*')
+				if(index < 3 || buff[index-3]!='*')
 					return "0";
 
 				nmea += (String)buff;
