@@ -813,7 +813,7 @@ void SX126xSetNodeAddress(uint8_t nodeAddress);
 /*!
  * \brief Sets the broadcast address used in GFSK
  *
- * \param [in]  nodeAddress      nodeAddress
+ * \param [in]  broadcastAddress  The 8-bit GFSK broadcast address
  */
 void SX126xSetBroadcastAddress(uint8_t broadcastAddress);
 
