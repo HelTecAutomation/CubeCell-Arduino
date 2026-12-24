@@ -38,7 +38,13 @@ public:
   void setAdaptiveDR(bool useadr) {itsUseADR=useadr;}  
   void setFixedDR(int8_t dr) {itsUseADR=false; itsDRForNoAdr=dr;}
 
+  // Opt in to a full board reset if an accepted join or send stays busy.
+  // Allow for regional duty cycles and all retries. Zero disables the reset.
+  void setMacResetTimeout(uint32_t timeoutMs) { macResetTimeoutMs = timeoutMs; }
+
 private:
+  bool waitForMacIdle();
+  uint32_t macResetTimeoutMs = 0;
   uint8_t* generateDevEUIByChipID();
   bool itsUseADR=true;
 #ifdef REGION_US915

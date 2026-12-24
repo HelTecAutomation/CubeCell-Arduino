@@ -120,6 +120,36 @@ void LoRaWanMinimal::begin(DeviceClass_t loraWanClass,LoRaMacRegion_t region)
 	}
 }
 
+bool LoRaWanMinimal::waitForMacIdle()
+{
+    TimerEvent_t pollStateTimer;
+    TimerInit( &pollStateTimer, wakeUpDummy );
+    TimerSetValue( &pollStateTimer, 100 );
+    const uint32_t started = macResetTimeoutMs ? RtcGetTimerValue() : 0;
+
+    while( LoRaMacState != LORAMAC_IDLE )
+    {
+        TimerStart( &pollStateTimer );
+        lowPowerHandler();
+        TimerStop( &pollStateTimer );
+        Radio.IrqProcess();
+
+        // Check after servicing the radio so completion on this wake wins.
+        // The MAC can still reference join credentials and has no cancel API.
+        if( macResetTimeoutMs && (uint32_t)( RtcGetTimerValue() - started ) >= macResetTimeoutMs &&
+            LoRaMacState != LORAMAC_IDLE )
+        {
+#ifdef __asr6601__
+            system_reset();
+#else
+            HW_Reset( 0 );
+#endif
+            return false;
+        }
+    }
+    return true;
+}
+
 //Generate the DevEUI from the hardware ID
 bool LoRaWanMinimal::joinOTAA(uint8_t* appEui, uint8_t* appKey)
 {
@@ -142,15 +172,7 @@ bool LoRaWanMinimal::joinOTAA(uint8_t* appEui, uint8_t* appKey, uint8_t* devEui)
 	}
 
 	//Wait until radio has finished trying to join
-    TimerEvent_t pollStateTimer;
-    TimerInit( &pollStateTimer, wakeUpDummy );
-    TimerSetValue( &pollStateTimer, 100 );
-	while (LoRaMacState!=LORAMAC_IDLE) {
-	  TimerStart( &pollStateTimer );
-	  lowPowerHandler( );
-	  TimerStop( &pollStateTimer );
-      Radio.IrqProcess( );
-	}
+	if( !waitForMacIdle() ) return false;
 
 	//Result will have been set via a callback
     return itsJoined;
@@ -230,15 +252,7 @@ bool LoRaWanMinimal::send(uint8_t datalen, uint8_t *data, uint8_t port, bool con
 		return false;
 	}
 
-    TimerEvent_t pollStateTimer;
-    TimerInit( &pollStateTimer, wakeUpDummy );
-    TimerSetValue( &pollStateTimer, 100 );
-	while (LoRaMacState!=LORAMAC_IDLE) {
-	  TimerStart( &pollStateTimer );
-	  lowPowerHandler( );
-	  TimerStop( &pollStateTimer );
-      Radio.IrqProcess( );
-	}
+	if( !waitForMacIdle() ) return false;
 
 	return true;		
 }
