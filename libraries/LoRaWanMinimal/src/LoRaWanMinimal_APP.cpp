@@ -194,8 +194,6 @@ bool LoRaWanMinimal::send(uint8_t datalen, uint8_t *data, uint8_t port, bool con
 		LoRaMacMibSetRequestConfirm( &mibReq );
 	}	
 
-	lwan_dev_params_update();
-	
 	McpsReq_t mcpsReq;
 	LoRaMacTxInfo_t txInfo;
 	defaultDrForNoAdr=itsDRForNoAdr;
@@ -245,13 +243,13 @@ bool LoRaWanMinimal::send(uint8_t datalen, uint8_t *data, uint8_t port, bool con
 
 void LoRaWanMinimal::setSubBand2()
 {
-	userChannelsMask[0]=0xFF00;
-	/*// Enabling only 2nd block of 8 channels (8-15) + channel 65
-	MibRequestConfirm_t mibReq;
-	uint16_t channelMask[] = { 0xFF00, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000};
-	mibReq.Type = MIB_CHANNELS_MASK;
-	mibReq.Param.ChannelsMask = channelMask;
-	LoRaMacMibSetRequestConfirm( &mibReq );*/
+	// Sub-band 2 includes the 500 kHz channel paired with channels 8-15.
+	userChannelsMask[0] = 0xFF00;
+	userChannelsMask[1] = 0;
+	userChannelsMask[2] = 0;
+	userChannelsMask[3] = 0;
+	userChannelsMask[4] = 0x0002;
+	userChannelsMask[5] = 0;
 }
 
 /*!

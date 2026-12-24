@@ -24,7 +24,10 @@ extern uint16_t userChannelsMask[6];
 
 class LoRaWanMinimal {
 public:
+  // Set ADR and the initial channel mask before begin(). Later uplinks
+  // retain channel changes made by the network.
   void begin(DeviceClass_t lorawanClass, LoRaMacRegion_t region);
+  // Replace userChannelsMask with AU915/US915 channels 8-15 and 65.
   void setSubBand2();
 
   bool joinOTAA(uint8_t* appEui, uint8_t* appKey);
@@ -55,6 +58,7 @@ private:
 extern "C" void turnOnRGB(uint32_t color,uint32_t time);
 extern "C" void turnOffRGB(void);
 extern "C" void downLinkDataHandle(McpsIndication_t *mcpsIndication);
+// Call explicitly to reapply local channel settings after begin().
 extern "C" void lwan_dev_params_update( void );
 extern "C" void dev_time_updated( void );
 
