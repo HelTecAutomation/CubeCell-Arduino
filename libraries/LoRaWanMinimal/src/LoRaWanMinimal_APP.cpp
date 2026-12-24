@@ -523,7 +523,8 @@ void lwan_dev_params_update( void )
 
 uint8_t* LoRaWanMinimal::generateDevEUIByChipID()
 {
-	uint8_t* devEui=new uint8_t[8];
+	// The MAC keeps this pointer while the join is in progress.
+	static uint8_t devEui[8];
     uint64_t chipID=getID();
 	for(int i=7;i>=0;i--)
 	{

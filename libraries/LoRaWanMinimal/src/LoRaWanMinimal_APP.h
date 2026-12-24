@@ -27,6 +27,8 @@ public:
   void begin(DeviceClass_t lorawanClass, LoRaMacRegion_t region);
   void setSubBand2();
 
+  // Omit devEui to use the hardware ID in big-endian order, or supply
+  // your own eight bytes. Keep the supplied buffers valid through the join.
   bool joinOTAA(uint8_t* appEui, uint8_t* appKey);
   bool joinOTAA(uint8_t* appEui, uint8_t* appKey, uint8_t* devEui);
   bool joinABP(uint8_t* nwkSKey, uint8_t* appSKey, uint32_t devAddr);
