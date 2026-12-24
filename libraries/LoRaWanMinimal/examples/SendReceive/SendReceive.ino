@@ -69,8 +69,8 @@ void setup() {
 
   while (1) {
     Serial.print("Joining... ");
-    LoRaWAN.joinOTAA(appEui, appKey, devEui);
-    if (!LoRaWAN.isJoined()) {
+    // If you registered the hardware ID as the DevEUI, omit the third argument.
+    if (!LoRaWAN.joinOTAA(appEui, appKey, devEui)) {
       //In this example we just loop until we're joined, but you could
       //also go and start doing other things and try again later
       Serial.println("JOIN FAILED! Sleeping for 30 seconds");

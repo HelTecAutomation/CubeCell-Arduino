@@ -1245,6 +1245,7 @@ typedef enum eMlme {
 
 /*!
  * LoRaMAC MLME-Request for the join service
+ * Keep the EUI and key buffers valid until the join confirmation.
  */
 typedef struct sMlmeReqJoin {
     /*!
@@ -2426,11 +2427,11 @@ LoRaMacStatus_t LoRaMacMibSetRequestConfirm( MibRequestConfirm_t *mibSet );
  *   0xAB, 0xF7, 0x15, 0x88, 0x09, 0xCF, 0x4F, 0x3C
  * };
  *
- * MlmeReq_t mlmeReq;
- * mlmeReq.Type = MLME_JOIN;
+ * MlmeReq_t mlmeReq = { MLME_JOIN };
  * mlmeReq.Req.Join.DevEui = DevEui;
  * mlmeReq.Req.Join.AppEui = AppEui;
  * mlmeReq.Req.Join.AppKey = AppKey;
+ * mlmeReq.Req.Join.NbTrials = 1; // The region may require more trials.
  *
  * if( LoRaMacMlmeRequest( &mlmeReq ) == LORAMAC_STATUS_OK )
  * {
