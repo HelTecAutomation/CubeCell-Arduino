@@ -28,6 +28,10 @@ int8_t defaultDrForNoAdr;
 int8_t currentDrForNoAdr;
 
 
+// Written by the MAC completion callback before the blocking send returns.
+static volatile bool txSucceeded;
+static volatile bool ackReceived;
+
 //Callback definitions
 static void MlmeIndication( MlmeIndication_t *mlmeIndication );
 static void MlmeConfirm( MlmeConfirm_t *mlmeConfirm );
@@ -200,10 +204,12 @@ bool LoRaWanMinimal::send(uint8_t datalen, uint8_t *data, uint8_t port, bool con
 	LoRaMacTxInfo_t txInfo;
 	defaultDrForNoAdr=itsDRForNoAdr;
 	
-	if ( LoRaMacQueryTxPossible( datalen, &txInfo ) != LORAMAC_STATUS_OK ) {
+	const bool payloadFits = LoRaMacQueryTxPossible( datalen, &txInfo ) == LORAMAC_STATUS_OK;
+	if ( !payloadFits ) {
 		// Send empty frame in order to flush MAC commands
 		printf("payload length error ...\r\n");
 		mcpsReq.Type = MCPS_UNCONFIRMED;
+		mcpsReq.Req.Unconfirmed.fPort = 0;
 		mcpsReq.Req.Unconfirmed.fBuffer = NULL;
 		mcpsReq.Req.Unconfirmed.fBufferSize = 0;
 		mcpsReq.Req.Unconfirmed.Datarate = currentDrForNoAdr;
@@ -223,6 +229,8 @@ bool LoRaWanMinimal::send(uint8_t datalen, uint8_t *data, uint8_t port, bool con
 			mcpsReq.Req.Unconfirmed.Datarate = currentDrForNoAdr;
 		}
 	}
+	txSucceeded = false;
+	ackReceived = false;
 	uint32_t status=LoRaMacMcpsRequest( &mcpsReq );
 	if( status != LORAMAC_STATUS_OK )
 	{
@@ -240,7 +248,8 @@ bool LoRaWanMinimal::send(uint8_t datalen, uint8_t *data, uint8_t port, bool con
       Radio.IrqProcess( );
 	}
 
-	return true;		
+	// An empty frame sent to flush MAC commands did not carry the payload.
+	return payloadFits && txSucceeded && ( !confirmed || ackReceived );
 }
 
 void LoRaWanMinimal::setSubBand2()
@@ -262,37 +271,8 @@ void LoRaWanMinimal::setSubBand2()
  */
 static void McpsConfirm( McpsConfirm_t *mcpsConfirm )
 {
-	if( mcpsConfirm->Status == LORAMAC_EVENT_INFO_STATUS_OK )
-	{
-		switch( mcpsConfirm->McpsRequest )
-		{
-			case MCPS_UNCONFIRMED:
-			{
-				// Check Datarate
-				// Check TxPower
-				break;
-			}
-			case MCPS_CONFIRMED:
-			{
-				// Check Datarate
-				// Check TxPower
-				// Check AckReceived
-				// Check NbTrials
-				if (mcpsConfirm->AckReceived) {
-					//printf("ACK was received");
-				} else {
-					//printf("ACK was NOT received");
-				}
-				break;
-			}
-			case MCPS_PROPRIETARY:
-			{
-				break;
-			}
-			default:
-				break;
-		}
-	}
+	txSucceeded = mcpsConfirm->Status == LORAMAC_EVENT_INFO_STATUS_OK;
+	ackReceived = mcpsConfirm->AckReceived;
 }
 
 #if(LoraWan_RGB==1)
