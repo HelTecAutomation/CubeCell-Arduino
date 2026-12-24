@@ -570,12 +570,14 @@ static uint8_t ParseMacCommandsToRepeat( uint8_t *cmdBufIn, uint8_t length, uint
  *
  * \param datarate Current datarate
  *
- * \param fOptsLen Length of the fOpts field
+ * \param fOptsLen Bytes of pending MAC commands, including repeats
+ *
+ * \param [OUT] txInfo Optional payload limits for the selected data rate
  *
  * \retval [false: payload does not fit into the frame, true: payload fits into
  *          the frame]
  */
-static bool ValidatePayloadLength( uint8_t lenN, int8_t datarate, uint8_t fOptsLen );
+static bool ValidatePayloadLength( uint16_t lenN, int8_t datarate, uint8_t fOptsLen, LoRaMacTxInfo_t *txInfo );
 
 /*!
  * \brief Decodes MAC commands in the fOpts field and in the payload
@@ -1884,7 +1886,7 @@ static LoRaMacStatus_t SwitchClass( DeviceClass_t deviceClass )
     return status;
 }
 
-static bool ValidatePayloadLength( uint8_t lenN, int8_t datarate, uint8_t fOptsLen )
+static bool ValidatePayloadLength( uint16_t lenN, int8_t datarate, uint8_t fOptsLen, LoRaMacTxInfo_t *txInfo )
 {
     GetPhyParams_t getPhy;
     PhyParam_t phyParam;
@@ -1903,6 +1905,20 @@ static bool ValidatePayloadLength( uint8_t lenN, int8_t datarate, uint8_t fOptsL
     }
     phyParam = RegionGetPhyParam( LoRaMacRegion, &getPhy );
     maxN = phyParam.Value;
+
+    // Application data and FOpts share one budget. The four-bit FOptsLen
+    // field cannot carry more than 15 bytes, even at a higher data rate.
+    uint8_t maxApp = ( fOptsLen <= LORA_MAC_COMMAND_MAX_FOPTS_LENGTH && fOptsLen <= maxN ) ?
+                     maxN - fOptsLen : 0;
+    if ( txInfo != NULL ) {
+        txInfo->CurrentPayloadSize = maxN;
+        txInfo->MaxPossiblePayload = maxApp;
+    }
+
+    if ( LoRaMacRegion == LORAMAC_REGION_AU915 ) {
+        // With no application data, commands can use the full payload on port 0.
+        return ( lenN > 0 ) ? lenN <= maxApp : fOptsLen <= maxN;
+    }
 
     // Calculate the resulting payload size
     payloadSize = ( lenN + fOptsLen );
@@ -2647,7 +2663,7 @@ static LoRaMacStatus_t ScheduleTx( void )
         RxWindow1Delay = LoRaMacParams.JoinAcceptDelay1 + RxWindow1Config.WindowOffset;
         RxWindow2Delay = LoRaMacParams.JoinAcceptDelay2 + RxWindow2Config.WindowOffset;
     } else {
-        if ( ValidatePayloadLength( LoRaMacTxPayloadLen, LoRaMacParams.ChannelsDatarate, MacCommandsBufferIndex ) == false ) {
+        if ( ValidatePayloadLength( LoRaMacTxPayloadLen, LoRaMacParams.ChannelsDatarate, MacCommandsBufferIndex, NULL ) == false ) {
             return LORAMAC_STATUS_LENGTH_ERROR;
         }
         RxWindow1Delay = LoRaMacParams.ReceiveDelay1 + RxWindow1Config.WindowOffset;
@@ -2824,6 +2840,14 @@ LoRaMacStatus_t PrepareFrame( LoRaMacHeader_t *macHdr, LoRaMacFrameCtrl_t *fCtrl
 
             fCtrl->Bits.AdrAckReq = RegionAdrNext( LoRaMacRegion, &adrNext,
                                                    &LoRaMacParams.ChannelsDatarate, &LoRaMacParams.ChannelsTxPower, &AdrAckCounter );
+
+            // Direct MCPS callers may have skipped LoRaMacQueryTxPossible.
+            // Check before consuming an ACK or replacing the payload with commands.
+            if ( LoRaMacRegion == LORAMAC_REGION_AU915 &&
+                 !ValidatePayloadLength( fBufferSize, LoRaMacParams.ChannelsDatarate,
+                                         MacCommandsBufferIndex + MacCommandsBufferToRepeatIndex, NULL ) ) {
+                return LORAMAC_STATUS_LENGTH_ERROR;
+            }
 
             if ( SrvAckRequested == true ) {
                 SrvAckRequested = false;
@@ -3269,43 +3293,11 @@ LoRaMacStatus_t LoRaMacQueryTxPossible( uint8_t size, LoRaMacTxInfo_t *txInfo )
     // apply the datarate, the tx power and the ADR ack counter.
     RegionAdrNext( LoRaMacRegion, &adrNext, &datarate, &txPower, &AdrAckCounter );
 
-/*
-    // Setup PHY request
-    getPhy.UplinkDwellTime = LoRaMacParams.UplinkDwellTime;
-    getPhy.Datarate = datarate;
-    getPhy.Attribute = PHY_MAX_PAYLOAD;
-
-    // Change request in case repeater is supported
-    if( LoRaMacParams.RepeaterSupport == true ) {
-        getPhy.Attribute = PHY_MAX_PAYLOAD_REPEATER;
-    }
-    phyParam = RegionGetPhyParam( LoRaMacRegion, &getPhy );
-    txInfo->CurrentPayloadSize = phyParam.Value;
-
-    // Verify if the fOpts fit into the maximum payload
-    if ( txInfo->CurrentPayloadSize >= fOptLen ) {
-        txInfo->MaxPossiblePayload = txInfo->CurrentPayloadSize - fOptLen;
-    } else {
-        txInfo->MaxPossiblePayload = txInfo->CurrentPayloadSize;
-        // The fOpts don't fit into the maximum payload. Omit the MAC commands to
-        // ensure that another uplink is possible.
-        fOptLen = 0;
-        MacCommandsBufferIndex = 0;
-        MacCommandsBufferToRepeatIndex = 0;
-    }
-*/
-    // Verify if the fOpts and the payload fit into the maximum payload
-    while ( ValidatePayloadLength( size, datarate, fOptLen ) == false ) {
-		getPhy.UplinkDwellTime = LoRaMacParams.UplinkDwellTime;
-		getPhy.Datarate = datarate;
-		getPhy.Attribute = PHY_MAX_PAYLOAD;
-		
-		// Change request in case repeater is supported
-		if( LoRaMacParams.RepeaterSupport == true ) {
-			getPhy.Attribute = PHY_MAX_PAYLOAD_REPEATER;
-		}
-		phyParam = RegionGetPhyParam( LoRaMacRegion, &getPhy );
-		uint8_t maxN = phyParam.Value;
+    while ( ValidatePayloadLength( size, datarate, fOptLen, txInfo ) == false ) {
+        // Let the caller send the pending commands separately at the current rate.
+        if ( LoRaMacRegion == LORAMAC_REGION_AU915 && size > 0 && fOptLen > 0 ) {
+            return LORAMAC_STATUS_LENGTH_ERROR;
+        }
         if(AdrCtrlOn)
         {
             if(LoRaMacParams.ChannelsDatarate >= maxDatarate)
@@ -3320,7 +3312,7 @@ LoRaMacStatus_t LoRaMacQueryTxPossible( uint8_t size, LoRaMacTxInfo_t *txInfo )
             currentDrForNoAdr++;
             datarate=currentDrForNoAdr;
         }
-		printf("Payload length(%d) and fOptLen(%d) exceed max size(%d for current datarate DR %d), set datarate to Dr %d\r\n",size,fOptLen,maxN,datarate-1,datarate);
+		printf("Payload length(%d) and fOptLen(%d) exceed max size(%d for current datarate DR %d), set datarate to Dr %d\r\n",size,fOptLen,txInfo->CurrentPayloadSize,datarate-1,datarate);
     }
     return LORAMAC_STATUS_OK;
 }
