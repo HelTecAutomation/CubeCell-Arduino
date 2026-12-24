@@ -58,14 +58,12 @@ void setup() {
 	Serial.begin(115200);
 
   if (ACTIVE_REGION==LORAMAC_REGION_AU915) {
-    //TTN uses sub-band 2 in AU915
+    // This example assumes an AU915 network using sub-band 2 (channels 8-15 and 65).
     LoRaWAN.setSubBand2();
   }
  
-  LoRaWAN.begin(LORAWAN_CLASS, ACTIVE_REGION);
-  
-  //Enable ADR
   LoRaWAN.setAdaptiveDR(true);
+  LoRaWAN.begin(LORAWAN_CLASS, ACTIVE_REGION);
 
   while (1) {
     Serial.print("Joining... ");
