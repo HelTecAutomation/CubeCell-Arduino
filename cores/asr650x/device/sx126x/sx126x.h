@@ -1107,7 +1107,8 @@ void SX126xSetPacketParams( PacketParams_t *packetParams );
  * \param [in]  cadDetMin      Set the minimum symbol recognition for CAD
  * \param [in]  cadExitMode    Operation to be done at the end of CAD action
  *                             [LORA_CAD_ONLY, LORA_CAD_RX, LORA_CAD_LBT]
- * \param [in]  cadTimeout     Defines the timeout value to abort the CAD activity
+ * \param [in]  cadTimeout     24-bit timeout in 15.625 us ticks for reception after CAD.
+ *                             Ignored in LORA_CAD_ONLY mode.
  */
 void SX126xSetCadParams( RadioLoRaCadSymbols_t cadSymbolNum, uint8_t cadDetPeak, uint8_t cadDetMin, RadioCadExitModes_t cadExitMode, uint32_t cadTimeout );
 
