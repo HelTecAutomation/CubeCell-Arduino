@@ -247,7 +247,10 @@ void TimerSetValue( TimerEvent_t *obj, uint32_t value );
 TimerTime_t TimerGetCurrentTime( void );
 
 /*!
- * \brief Read the RTC time
+ * \brief Read an atomic snapshot of the extended RTC counter.
+ *
+ * A zero or backwards sample after Deep Sleep is rechecked before
+ * counting a rollover. The retry waits at most one ILO and one WCO tick.
  *
  * \retval returns RTC time in ms
  */
