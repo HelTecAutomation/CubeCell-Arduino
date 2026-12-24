@@ -187,7 +187,7 @@ void printGPSInof()
   Serial.println();
 }
 
-static void prepareTxFrame( uint8_t port )
+static bool prepareTxFrame( uint8_t port )
 {
   /*appData size is LORAWAN_APP_DATA_MAX_SIZE which is defined in "commissioning.h".
     appDataSize max value is LORAWAN_APP_DATA_MAX_SIZE.
@@ -214,6 +214,7 @@ static void prepareTxFrame( uint8_t port )
   
   GPS.begin();
 
+  bool haveFix = false;
   uint32_t start = millis();
   while( (millis()-start) < GPS_UPDATE_TIMEOUT )
   {
@@ -221,15 +222,16 @@ static void prepareTxFrame( uint8_t port )
     {
       GPS.encode(GPS.read());
     }
-   // gps fixed in a second
-    if( GPS.location.age() < 1000 )
+    // Reading the coordinates below consumes the previous update.
+    if( GPS.location.isUpdated() && GPS.location.age() < 1000 )
     {
+      haveFix = true;
       break;
     }
   }
   
   //if gps fixed,  GPS_CONTINUE_TIME later stop GPS into low power mode, and every 1 second update gps, print and display gps info
-  if(GPS.location.age() < 1000)
+  if(haveFix)
   {
     start = millis();
     uint32_t printinfo = 0;
@@ -264,6 +266,13 @@ static void prepareTxFrame( uint8_t port )
   display.stop();
   VextOFF(); //oled power off
   
+  // The parser can still hold coordinates from a previous wake.
+  if(!haveFix)
+  {
+    appDataSize = 0;
+    return false;
+  }
+
   lat = GPS.location.lat();
   lon = GPS.location.lng();
   alt = GPS.altitude.meters();
@@ -328,6 +337,7 @@ static void prepareTxFrame( uint8_t port )
   Serial.println(GPS.speed.kmph());
   Serial.print(" BatteryVoltage:");
   Serial.println(batteryVoltage);
+  return true;
 }
 
 
@@ -367,9 +377,11 @@ void loop()
     }
     case DEVICE_STATE_SEND:
     {
-      prepareTxFrame( appPort );
-      LoRaWAN.displaySending();
-      LoRaWAN.send();
+      if(prepareTxFrame(appPort))
+      {
+        LoRaWAN.displaySending();
+        LoRaWAN.send();
+      }
       deviceState = DEVICE_STATE_CYCLE;
       break;
     }
