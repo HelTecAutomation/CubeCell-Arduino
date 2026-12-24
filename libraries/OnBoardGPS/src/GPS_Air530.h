@@ -9,6 +9,8 @@
 class Air530Class:public TinyGPSPlus{
 public:
 	Air530Class(uint8_t powerCtl=GPIO14);
+	// Detect NMEA output and select the requested baud if possible.
+	// On timeout the receiver powers off. Call begin() again to retry.
 	void begin(uint32_t baud = 9600);
 	void reset();
 	void setmode(GPSMODE mode);
