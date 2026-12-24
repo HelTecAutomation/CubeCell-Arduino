@@ -336,7 +336,19 @@ void SX126xSetStopRxTimerOnPreambleDetect( bool enable )
 
 void SX126xSetLoRaSymbNumTimeout( uint8_t SymbNum )
 {
-    SX126xWriteCommand( RADIO_SET_LORASYMBTIMEOUT, &SymbNum, 1 );
+    // The sync timeout is mantissa * 2 * 4^exponent with a 5-bit mantissa.
+    // Round up to the next representable count for both the command and register.
+    const uint8_t symbols = SymbNum > SX126X_MAX_LORA_SYMB_NUM_TIMEOUT ? SX126X_MAX_LORA_SYMB_NUM_TIMEOUT : SymbNum;
+    const uint8_t exponent = symbols > 62 ? 1 : 0;
+    const uint8_t unit = exponent ? 8 : 2;
+    const uint8_t mantissa = ( symbols + unit - 1 ) / unit;
+    uint8_t rounded = mantissa * unit;
+
+    SX126xWriteCommand( RADIO_SET_LORASYMBTIMEOUT, &rounded, 1 );
+    if( symbols != 0 )
+    {
+        SX126xWriteRegister( REG_LR_SYNCH_TIMEOUT, ( mantissa << 3 ) | exponent );
+    }
 }
 
 void SX126xSetRegulatorMode( RadioRegulatorMode_t mode )
