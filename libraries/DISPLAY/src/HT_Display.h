@@ -107,8 +107,12 @@ char DefaultFontTableLookup(const uint8_t ch);
 
 
 class ScreenDisplay : public Print  {
+    void setDefaults(const uint8_t* initialFont);
+
   public:
-	ScreenDisplay();
+    ScreenDisplay();
+    // As with setFont(), the supplied font must stay valid while in use.
+    explicit ScreenDisplay(const uint8_t* initialFont);
     virtual ~ScreenDisplay();
 
 	uint16_t width(void) const { return displayWidth; };

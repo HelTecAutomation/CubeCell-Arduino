@@ -13,8 +13,7 @@ class SSD1306Wire : public ScreenDisplay {
       uint32_t             _freq;
       bool                _doI2cAutoInit = false;
 
-  public:
-    SSD1306Wire(uint8_t _address, uint32_t _freq, int sda,int scl, DISPLAY_GEOMETRY g = GEOMETRY_128_64,int8_t _rst=-1) {
+    void configure(uint8_t _address, uint32_t _freq, int sda, int scl, DISPLAY_GEOMETRY g, int8_t _rst) {
       setGeometry(g);
       setRst(_rst);
       this->_address = _address;
@@ -22,6 +21,17 @@ class SSD1306Wire : public ScreenDisplay {
       this->_sda = sda;
       this->_scl = scl;
       this->displayType = OLED;
+    }
+
+  public:
+    SSD1306Wire(uint8_t _address, uint32_t _freq, int sda,int scl, DISPLAY_GEOMETRY g = GEOMETRY_128_64,int8_t _rst=-1) {
+      configure(_address, _freq, sda, scl, g, _rst);
+    }
+
+    // Supply e.g. ArialMT_Plain_16 here to avoid linking an unused 10 px font.
+    SSD1306Wire(uint8_t address, uint32_t freq, int sda, int scl, DISPLAY_GEOMETRY g,
+                int8_t rst, const uint8_t* initialFont) : ScreenDisplay(initialFont) {
+      configure(address, freq, sda, scl, g, rst);
     }
 
     bool connect() {

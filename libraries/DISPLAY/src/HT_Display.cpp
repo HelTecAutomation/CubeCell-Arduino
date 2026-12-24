@@ -1,19 +1,26 @@
 #include <HT_Display.h>
 
-ScreenDisplay::ScreenDisplay() {
-
+inline void ScreenDisplay::setDefaults(const uint8_t* initialFont) {
 	displayWidth = 128;
 	displayHeight = 64;
 	displayBufferSize = displayWidth * displayHeight / 8;
 	color = WHITE;
 	geometry = GEOMETRY_128_64;
 	textAlignment = TEXT_ALIGN_LEFT;
-	fontData = ArialMT_Plain_10;
+	fontData = initialFont;
 	fontTableLookupFunction = DefaultFontTableLookup;
 	buffer = NULL;
 #ifdef DISPLAY_DOUBLE_BUFFER
 	buffer_back = NULL;
 #endif
+}
+
+ScreenDisplay::ScreenDisplay() {
+  setDefaults(ArialMT_Plain_10);
+}
+
+ScreenDisplay::ScreenDisplay(const uint8_t* initialFont) {
+  setDefaults(initialFont);
 }
 
 ScreenDisplay::~ScreenDisplay() {
