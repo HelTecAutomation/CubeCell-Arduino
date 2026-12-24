@@ -35,6 +35,10 @@ public:
 
   bool send(uint8_t datalen, uint8_t *data, uint8_t port, bool confirmed);
 
+  // Call after send() to consume the latest unicast RX1/RX2 FPending bit.
+  // A new accepted uplink also clears the previous request.
+  bool takeFramePending();
+
   void setAdaptiveDR(bool useadr) {itsUseADR=useadr;}  
   void setFixedDR(int8_t dr) {itsUseADR=false; itsDRForNoAdr=dr;}
 

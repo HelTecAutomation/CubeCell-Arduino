@@ -38,6 +38,14 @@ static void McpsConfirm( McpsConfirm_t *mcpsConfirm );
 LoRaMacPrimitives_t LoRaMacPrimitive;
 LoRaMacCallback_t LoRaMacCallback;
 extern uint32_t LoRaMacState;
+static volatile bool framePending = false;
+
+bool LoRaWanMinimal::takeFramePending()
+{
+    const bool pending = framePending;
+    framePending = false;
+    return pending;
+}
 
 //Not used but required to link with CubeCellLib.a
 bool keepNet=false;
@@ -47,6 +55,7 @@ static void wakeUpDummy() {}
 //Do the initialisation
 void LoRaWanMinimal::begin(DeviceClass_t loraWanClass,LoRaMacRegion_t region)
 {
+	framePending = false;
 	itsDeviceClass=loraWanClass;
 	itsRegion=region;
 	Serial.print("\r\nLoRaWAN ");
@@ -128,6 +137,7 @@ bool LoRaWanMinimal::joinOTAA(uint8_t* appEui, uint8_t* appKey)
 
 bool LoRaWanMinimal::joinOTAA(uint8_t* appEui, uint8_t* appKey, uint8_t* devEui)
 {
+	framePending = false;
 	MlmeReq_t mlmeReq;
 		
 	mlmeReq.Type = MLME_JOIN;
@@ -160,6 +170,7 @@ bool LoRaWanMinimal::joinABP(uint8_t* nwkSKey, uint8_t* appSKey, uint32_t devAdd
 {
 	MibRequestConfirm_t mibReq;
 
+	framePending = false;
 	mibReq.Type = MIB_NET_ID;
 	mibReq.Param.NetID = LORAWAN_NETWORK_ID;
 	LoRaMacMibSetRequestConfirm( &mibReq );
@@ -224,7 +235,13 @@ bool LoRaWanMinimal::send(uint8_t datalen, uint8_t *data, uint8_t port, bool con
 		}
 	}
 	uint32_t status=LoRaMacMcpsRequest( &mcpsReq );
-	if( status != LORAMAC_STATUS_OK )
+	// This uplink opens the next receive windows. Keep a pending request
+	// if the MAC refused the uplink and no windows will open.
+	if( status == LORAMAC_STATUS_OK )
+	{
+		framePending = false;
+	}
+	else
 	{
 		printf("LoRaWanMinimal_APP.send: Bad LoRaMacMcpsRequest status, couldn't send %d", status);
 		return false;
@@ -390,12 +407,15 @@ static void McpsIndication( McpsIndication_t *mcpsIndication )
 	// Check Multicast
 	// Check Port
 	// Check Datarate
-	// Check FramePending
-	if( mcpsIndication->FramePending == true )
+	// An ACK can carry FPending without any application payload. Let the
+	// sketch decide when to poll, outside the receive callback.
+	if( !mcpsIndication->Multicast &&
+	    ( mcpsIndication->McpsIndication == MCPS_CONFIRMED ||
+	      mcpsIndication->McpsIndication == MCPS_UNCONFIRMED ) &&
+	    ( mcpsIndication->RxSlot == RX_SLOT_WIN_1 ||
+	      mcpsIndication->RxSlot == RX_SLOT_WIN_2 ) )
 	{
-		// The server signals that it has pending data to be sent.
-		// We schedule an uplink as soon as possible to flush the server.
-		printf("Data is pending - should be sending again..");
+		framePending = mcpsIndication->FramePending != 0;
 	}
 	// Check Buffer
 	// Check BufferSize
