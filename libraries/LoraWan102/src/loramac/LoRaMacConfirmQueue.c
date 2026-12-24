@@ -232,7 +232,8 @@ LoRaMacEventInfoStatus_t LoRaMacConfirmQueueGetStatusCmn( void )
 
 bool LoRaMacConfirmQueueIsCmdActive( Mlme_t request )
 {
-    if( GetElement( request, BufferStart, BufferEnd ) != NULL )
+    // An empty and a full ring both have identical start and end pointers.
+    if( MlmeConfirmQueueCnt > 0 && GetElement( request, BufferStart, BufferEnd ) != NULL )
     {
         return true;
     }
