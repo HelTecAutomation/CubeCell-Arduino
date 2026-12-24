@@ -2261,27 +2261,22 @@ LoRaMacStatus_t LoRaMacInitialization( LoRaMacPrimitives_t *primitives, LoRaMacC
                                        LoRaMacRegion_t region );
 
 /*!
- * \brief   Queries the LoRaMAC if it is possible to send the next frame with
- *          a given payload size. The LoRaMAC takes scheduled MAC commands into
- *          account and reports, when the frame can be send or not.
+ * \brief   Checks whether the next uplink can carry the application payload.
  *
- * \param   [IN] size - Size of applicative payload to be send next
+ * \param   [IN] size - Application payload size in bytes.
  *
- * \param   [OUT] txInfo - The structure \ref LoRaMacTxInfo_t contains
- *                         information about the actual maximum payload possible
- *                         ( according to the configured datarate or the next
- *                         datarate according to ADR ), and the maximum frame
- *                         size, taking the scheduled MAC commands into account.
+ * \param   [OUT] txInfo - CurrentPayloadSize is the regional payload limit at
+ *                         the selected data rate. MaxPossiblePayload is the
+ *                         space available for application data after FOpts.
  *
- * \retval  LoRaMacStatus_t Status of the operation. When the parameters are
- *          not valid, the function returns \ref LORAMAC_STATUS_PARAMETER_INVALID.
- *          In case of a length error caused by the applicative payload in combination
- *          with the MAC commands, the function returns \ref LORAMAC_STATUS_LENGTH_ERROR.
- *          Please note that if the size of the MAC commands which are in the queue do
- *          not fit into the payload size on the related datarate, the LoRaMAC will
- *          omit the MAC commands.
- *          In case the query is valid, and the LoRaMAC is able to send the frame,
- *          the function returns \ref LORAMAC_STATUS_OK.
+ * \retval  \ref LORAMAC_STATUS_PARAMETER_INVALID if txInfo is NULL.
+ *          \ref LORAMAC_STATUS_LENGTH_ERROR if the payload cannot fit.
+ *          \ref LORAMAC_STATUS_OK if the MAC accepts the requested size.
+ *
+ * For a nonempty AU915 application payload, the query returns a length
+ * error if the commands exceed 15 bytes or leave too little space. The
+ * commands stay queued. The caller can submit an empty uplink to send
+ * them on port 0, then query again before retrying the application data.
  */
 LoRaMacStatus_t LoRaMacQueryTxPossible( uint8_t size, LoRaMacTxInfo_t *txInfo );
 
@@ -2477,17 +2472,22 @@ enum eLoRaMacState {
  * \code
  * uint8_t myBuffer[] = { 1, 2, 3 };
  *
- * McpsReq_t mcpsReq;
- * mcpsReq.Type = MCPS_UNCONFIRMED;
+ * McpsReq_t mcpsReq = { MCPS_UNCONFIRMED };
+ * LoRaMacTxInfo_t txInfo;
  * mcpsReq.Req.Unconfirmed.fPort = 1;
  * mcpsReq.Req.Unconfirmed.fBuffer = myBuffer;
  * mcpsReq.Req.Unconfirmed.fBufferSize = sizeof( myBuffer );
  *
- * if( LoRaMacMcpsRequest( &mcpsReq ) == LORAMAC_STATUS_OK )
+ * if( LoRaMacQueryTxPossible( sizeof( myBuffer ), &txInfo ) == LORAMAC_STATUS_OK &&
+ *     LoRaMacMcpsRequest( &mcpsReq ) == LORAMAC_STATUS_OK )
  * {
  *   // Service started successfully. Waiting for the MCPS-Confirm event
  * }
  * \endcode
+ *
+ * On AU915 the MAC also checks the length when preparing the frame.
+ * If pending commands would displace application data, the request
+ * returns \ref LORAMAC_STATUS_LENGTH_ERROR and keeps the commands queued.
  *
  * \param   [IN] mcpsRequest - MCPS-Request to perform. Refer to \ref McpsReq_t.
  *
