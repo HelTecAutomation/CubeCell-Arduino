@@ -672,7 +672,6 @@ void RadioSetRxConfig( RadioModems_t modem, uint32_t bandwidth,
 
         case MODEM_LORA:
             SX126xSetStopRxTimerOnPreambleDetect( false );
-            SX126xSetLoRaSymbNumTimeout( symbTimeout );
             SX126x.ModulationParams.PacketType = PACKET_TYPE_LORA;
             SX126x.ModulationParams.Params.LoRa.SpreadingFactor = ( RadioLoRaSpreadingFactors_t )datarate;
             SX126x.ModulationParams.Params.LoRa.Bandwidth = Bandwidths[bandwidth];
@@ -715,6 +714,10 @@ void RadioSetRxConfig( RadioModems_t modem, uint32_t bandwidth,
             RadioSetModem( ( SX126x.ModulationParams.PacketType == PACKET_TYPE_GFSK ) ? MODEM_FSK : MODEM_LORA );
             SX126xSetModulationParams( &SX126x.ModulationParams );
             SX126xSetPacketParams( &SX126x.PacketParams );
+
+            // Configure the symbol limit after selecting LoRa. Clamp before
+            // narrowing the 16-bit count and disable it for continuous RX.
+            SX126xSetLoRaSymbNumTimeout( rxContinuous ? 0 : MIN( symbTimeout, SX126X_MAX_LORA_SYMB_NUM_TIMEOUT ) );
 
             // Timeout Max, Timeout handled directly in SetRx function
             RxTimeout = 0xFFFF;

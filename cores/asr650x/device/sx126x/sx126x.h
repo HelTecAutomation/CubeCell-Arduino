@@ -91,6 +91,10 @@ extern "C" {
  */
 #define REG_LR_PACKETPARAMS                         0x0704
 
+/*! LoRa synchronization timeout register and maximum symbol count. */
+#define REG_LR_SYNCH_TIMEOUT                        0x0706
+#define SX126X_MAX_LORA_SYMB_NUM_TIMEOUT            248
+
 /*!
  * \brief The address of the register holding the payload size
  */
@@ -933,7 +937,7 @@ void SX126xSetStopRxTimerOnPreambleDetect( bool enable );
 /*!
  * \brief Set the number of symbol the radio will wait to validate a reception
  *
- * \param [in]  SymbNum          number of LoRa symbols
+ * \param [in]  SymbNum          LoRa symbols (0 disables the limit, rounded up to a supported value, capped at 248)
  */
 void SX126xSetLoRaSymbNumTimeout( uint8_t SymbNum );
 
