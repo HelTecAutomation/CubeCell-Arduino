@@ -57,6 +57,11 @@ static void lowPowerSleep(uint32_t sleeptime)
 void setup() {
 	Serial.begin(115200);
 
+  // Optional full board reset if a single join or send stays busy.
+  // Allow for all retries and regional duty cycle delays. Enable only
+  // if the sketch can safely restart with its session and counters.
+  // LoRaWAN.setMacResetTimeout(10UL * 60 * 1000);
+
   if (ACTIVE_REGION==LORAMAC_REGION_AU915) {
     //TTN uses sub-band 2 in AU915
     LoRaWAN.setSubBand2();
