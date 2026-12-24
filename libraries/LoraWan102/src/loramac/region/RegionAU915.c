@@ -428,7 +428,11 @@ bool RegionAU915ChanMaskSet( ChanMaskSetParams_t* chanMaskSet )
 //    {
 //        return false;
 //    }
-    if(nbChannels==0)return false;
+    if( nbChannels == 0 || ( chanMaskSet->ChannelsMaskIn[4] & 0xFF00 ) != 0 ||
+        chanMaskSet->ChannelsMaskIn[5] != 0 )
+    {
+        return false;
+    }
 
     switch( chanMaskSet->ChannelsMaskType )
     {
@@ -499,13 +503,8 @@ bool RegionAU915AdrNext( AdrNextParams_t* adrNext, int8_t* drOut, int8_t* txPowO
                         adrAckReq = false;
                         if( adrNext->UpdateChanMask == true )
                         {
-                            // Re-enable default channels
-                            ChannelsMask[0] = 0xFFFF;
-                            ChannelsMask[1] = 0xFFFF;
-                            ChannelsMask[2] = 0xFFFF;
-                            ChannelsMask[3] = 0xFFFF;
-                            ChannelsMask[4] = 0x00FF;
-                            ChannelsMask[5] = 0x0000;
+                            // Restore the default mask and discard any remaining hops outside it.
+                            RegionAU915InitDefaults( INIT_TYPE_RESTORE );
                         }
                     }
                 }
@@ -657,14 +656,18 @@ uint8_t RegionAU915LinkAdrReq( LinkAdrReqParams_t* linkAdrReq, int8_t* drOut, in
         }
     }
 
-    // FCC 15.247 paragraph F mandates to hop on at least 2 125 kHz channels
-    if( ( linkAdrParams.Datarate < DR_4 ) && ( RegionCommonCountChannels( channelsMask, 0, 4 ) < 2 ) )
+    // Only channels 0-71 exist. Retain the existing minimum for DR0-DR3.
+    uint8_t nb125 = RegionCommonCountChannels( channelsMask, 0, 4 );
+    if( ( channelsMask[4] & 0xFF00 ) != 0 ||
+        ( linkAdrParams.Datarate < DR_4 && nb125 < 2 ) )
     {
         status &= 0xFE; // Channel mask KO
     }
 
-    // Verify datarate
-    if( RegionCommonChanVerifyDr( AU915_MAX_NB_CHANNELS, channelsMask, linkAdrParams.Datarate, AU915_TX_MIN_DATARATE, AU915_TX_MAX_DATARATE, Channels  ) == false )
+    // RegionCommonChanVerifyDr accepts an empty mask word as success.
+    // DR0-5 use the 125 kHz channels. DR6 needs an enabled 500 kHz channel.
+    if( linkAdrParams.Datarate > AU915_TX_MAX_DATARATE ||
+        ( linkAdrParams.Datarate == DR_6 ? ( channelsMask[4] & 0x00FF ) == 0 : nb125 == 0 ) )
     {
         status &= 0xFD; // Datarate KO
     }

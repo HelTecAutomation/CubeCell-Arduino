@@ -327,7 +327,8 @@ bool RegionAU915Verify( VerifyParams_t* verify, PhyAttribute_t phyAttribute );
 void RegionAU915ApplyCFList( ApplyCFListParams_t* applyCFList );
 
 /*!
- * \brief Sets a channels mask.
+ * \brief Sets the active or default channel mask. At least one of channels
+ *        0-71 must be enabled. Bits above channel 71 must be clear.
  *
  * \param [IN] chanMaskSet Pointer to the function parameters.
  *
@@ -390,7 +391,8 @@ bool RegionAU915RxConfig( RxConfigParams_t* rxConfig, int8_t* datarate );
 bool RegionAU915TxConfig( TxConfigParams_t* txConfig, int8_t* txPower, TimerTime_t* txTimeOnAir );
 
 /*!
- * \brief The function processes a Link ADR Request.
+ * \brief Processes consecutive LinkADRReq commands and checks that the
+ *        final mask supports the requested data rate.
  *
  * \param [IN] linkAdrReq Pointer to the function parameters.
  *
