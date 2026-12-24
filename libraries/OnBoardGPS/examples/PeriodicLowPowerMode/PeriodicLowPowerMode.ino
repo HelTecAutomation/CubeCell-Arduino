@@ -3,7 +3,7 @@
 #include "GPS_Air530Z.h"
 #include "HT_SSD1306Wire.h"
 
-SSD1306Wire  display(0x3c, 500000, I2C_NUM_0,GEOMETRY_128_64,GPIO10 ); // addr , freq , i2c group , ratio , rst
+SSD1306Wire display(0x3c, 500000, SDA, SCL, GEOMETRY_128_64, GPIO10); // address, frequency, SDA, SCL, geometry, reset
 
 //if GPS module is Air530, use this
 //Air530Class GPS;
