@@ -101,6 +101,10 @@ void loop()
   } else {
     Serial.println("Send FAILED");
   }
+  // The next scheduled uplink will also open receive windows.
+  if (LoRaWAN.takeFramePending()) {
+    Serial.println("Server has more data pending");
+  }
 }
 
 ///////////////////////////////////////////////////
