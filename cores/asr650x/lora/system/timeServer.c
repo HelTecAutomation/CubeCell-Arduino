@@ -86,14 +86,12 @@ do                              \
 #define MIN_ALARM_DELAY               3 /* in ticks */
 #define MIN_ALARM_DELAY_TIME			(MIN_ALARM_DELAY)  /* in ms*/
 
-#define RTC_MS_PER_SEC 1000/32768
-#define RTC_COUNTS_OVERFLOW_VAL 4294967296
+#define RTC_TICKS_PER_SEC 32768u
 
 static uint32 RTC_last_count = 0;
 static uint64_t RTC_counts = 0;
 static TimerTime_t g_systime_ref = 0;
 static TimerTime_t RtcTimerContext;
-static TimerTime_t timerContext;
 
 /*!
  * Timers list head pointer
@@ -381,16 +379,45 @@ void TimerSetValue( TimerEvent_t *obj, uint32_t value )
     obj->ReloadValue = value;
 }
 
+/* Both the counter interrupt and foreground readers extend the same 32-bit
+ * timer. Take the 64-bit snapshot before restoring the interrupt mask. */
+static uint64_t RtcSnapshotTicks( void )
+{
+    const uint8_t state = CyEnterCriticalSection();
+    uint32 current = CySysTimerGetCount( CY_SYS_TIMER2 );
+
+    /* The first read after Deep Sleep can be zero until the next ILO edge.
+     * Treating that as a wrap can add 131072 seconds to the clock. */
+    if( current == 0u || current < RTC_last_count )
+    {
+        CyDelayUs( CY_SYS_TIMER_1ILO_DELAY_US );
+        current = CySysTimerGetCount( CY_SYS_TIMER2 );
+        if( current == 0u && CySysTimerGetEnabledStatus( CY_SYS_TIMER2 ) )
+        {
+            /* A real wrap may land exactly on zero. Allow one WCO tick,
+             * then defer the update if the counter is still unreadable. */
+            CyDelayUs( CY_SYS_TIMER_1WCO_DELAY_US );
+            current = CySysTimerGetCount( CY_SYS_TIMER2 );
+            if( current == 0u )
+            {
+                current = RTC_last_count;
+            }
+        }
+    }
+
+    /* Unsigned subtraction accounts for a genuine rollover. */
+    const uint64_t ticks = RTC_counts + (uint32)( current - RTC_last_count );
+    RTC_counts = ticks;
+    RTC_last_count = current;
+    CyExitCriticalSection( state );
+    return ticks;
+}
+
 TimerTime_t RtcGetTimerValue( void )
 {
-    uint8_t state = CyEnterCriticalSection();
-    uint32 current_count = CySysTimerGetCount(2);
-    RTC_counts += (((RTC_COUNTS_OVERFLOW_VAL + current_count - RTC_last_count) % RTC_COUNTS_OVERFLOW_VAL));
-    RTC_last_count = current_count; 
-    CyExitCriticalSection(state);
-    timerContext =  RTC_counts*RTC_MS_PER_SEC;
-    return timerContext;
+    return RtcSnapshotTicks() * 1000u / RTC_TICKS_PER_SEC;
 }
+
 TimerTime_t TimerGetCurrentTime( void )
 {
     return RtcGetTimerValue( ) + g_systime_ref;
@@ -514,9 +541,7 @@ static TimerTime_t RtcGetElapsedTime( void )
 
 static void RTC_Update_ASR(void)
 {
-    uint32 current_count = CySysTimerGetCount(2);
-    RTC_counts += (RTC_COUNTS_OVERFLOW_VAL + current_count - RTC_last_count) % RTC_COUNTS_OVERFLOW_VAL;
-    RTC_last_count = current_count;  
+    (void)RtcSnapshotTicks();
 }
 
 void RtcInit( void )
