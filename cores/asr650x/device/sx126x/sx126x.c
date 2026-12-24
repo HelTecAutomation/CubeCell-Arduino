@@ -572,6 +572,19 @@ void SX126xSetModulationParams( ModulationParams_t *modulationParams )
     case PACKET_TYPE_NONE:
         return;
     }
+
+    // SX1261/2 datasheet section 15.1. Restore bit 2 when leaving LoRa BW500.
+    uint8_t txModulation = SX126xReadRegister( REG_TX_MODULATION );
+    if( modulationParams->PacketType == PACKET_TYPE_LORA &&
+        modulationParams->Params.LoRa.Bandwidth == LORA_BW_500 )
+    {
+        txModulation &= ~( 1 << 2 );
+    }
+    else
+    {
+        txModulation |= ( 1 << 2 );
+    }
+    SX126xWriteRegister( REG_TX_MODULATION, txModulation );
 }
 
 void SX126xSetPacketParams( PacketParams_t *packetParams )
@@ -631,6 +644,21 @@ void SX126xSetPacketParams( PacketParams_t *packetParams )
         return;
     }
     SX126xWriteCommand( RADIO_SET_PACKETPARAMS, buf, n );
+
+    // SX1261/2 datasheet section 15.4. Apply after SetPacketParams.
+    if( packetParams->PacketType == PACKET_TYPE_LORA )
+    {
+        uint8_t polarity = SX126xReadRegister( REG_IQ_POLARITY );
+        if( packetParams->Params.LoRa.InvertIQ == LORA_IQ_INVERTED )
+        {
+            polarity &= ~( 1 << 2 );
+        }
+        else
+        {
+            polarity |= ( 1 << 2 );
+        }
+        SX126xWriteRegister( REG_IQ_POLARITY, polarity );
+    }
 }
 
 void SX126xSetCadParams( RadioLoRaCadSymbols_t cadSymbolNum, uint8_t cadDetPeak, uint8_t cadDetMin, RadioCadExitModes_t cadExitMode, uint32_t cadTimeout )
