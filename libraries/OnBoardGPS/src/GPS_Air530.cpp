@@ -1,5 +1,6 @@
 #include "Arduino.h"
 #include "GPS_Air530.h"
+#include "Air530Startup.h"
 
 static String calchecksum(String cmd)
 {
@@ -21,60 +22,20 @@ Air530Class::Air530Class(uint8_t powerCtl)
 
 void Air530Class::begin(uint32_t baud)
 {
-	pinMode(_powerCtl,OUTPUT);
+	pinMode(_powerCtl, OUTPUT);
 	digitalWrite(_powerCtl, LOW);
 
-	int i = bauds_array - 1;
-	//String cmd="$PGKC147,"+(String)baud;
-	
-	String cmd="$PGKC149,0,"+(String)baud;
-
-	cmd = calchecksum(cmd);
-	
-	GPSSerial.begin(bauds[i]);
-	String temp = "";
-
-	Serial.println("GPS current baudrate detecting...");
-	while(getNMEA() == "0" )
+	if (baud == 0)
+		baud = 9600;
+	_baud = Air530Startup::start(baud, [this](uint32_t rate) {
+		sendcmd(calchecksum(String("$PGKC149,0,") + String(rate)));
+	});
+	if (!_baud)
 	{
-		i++;
-		if( i== bauds_array )
-		{
-			i=0;
-		}
-		//Serial.println(bauds[i]);
-		GPSSerial.updateBaudRate(bauds[i]);
-		delay(50);
-		GPSSerial.flush();
-		temp = getNMEA();
+		end();
+		return;
 	}
-	Serial.print("GPS current baudrate detected:");
-	Serial.println(bauds[i]);
-
-	sendcmd(cmd);
-	GPSSerial.updateBaudRate(baud);
-	delay(50);
-	GPSSerial.flush();
-
-	Serial.println("GPS baudrate updating... ");
-	
-	while(getNMEA() =="0")
-	{
-		GPSSerial.updateBaudRate(bauds[i]);
-		delay(50);
-		sendcmd(cmd);
-		delay(50);
-		GPSSerial.updateBaudRate(baud);
-		delay(50);
-		GPSSerial.flush();
-	}
-
-	Serial.print("GPS baudrate updated to ");
-	Serial.println(baud);
-
-	_baud = baud;
 }
-
 
 void Air530Class::setmode(GPSMODE mode)
 {
@@ -189,12 +150,7 @@ void Air530Class::end()
 
 void Air530Class::sendcmd(String cmd)
 {
-
-	while(GPSSerial.available())//wait for gps serial idel
-	{
-		GPSSerial.readStringUntil('\r');
-	}
-	GPSSerial.print(cmd);
+	Air530Startup::sendCommand(cmd);
 }
 
 String Air530Class::getAll()

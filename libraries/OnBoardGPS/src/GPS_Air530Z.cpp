@@ -1,5 +1,6 @@
 #include "Arduino.h"
 #include "GPS_Air530Z.h"
+#include "Air530Startup.h"
 
 static String calchecksum(String cmd)
 {
@@ -21,69 +22,20 @@ Air530ZClass::Air530ZClass(uint8_t powerCtl,uint8_t modePin)
 
 void Air530ZClass::begin(uint32_t baud)
 {
-	pinMode(_powerCtl,OUTPUT);
+	pinMode(_powerCtl, OUTPUT);
 	digitalWrite(_powerCtl, LOW);
 
-	int i = bauds_array - 1;
-	GPSSerial.begin(bauds[i]);
-	String temp = "";
-
-	Serial.println("GPS Current baudrate detecting...");
-	while(getNMEA() == "0" )
+	// Match setBaud's default for unsupported rates on both ends.
+	if (baud != 9600 && baud != 19200 && baud != 38400 && baud != 57600 && baud != 115200)
+		baud = 9600;
+	_baud = Air530Startup::start(baud, [this](uint32_t rate) {
+		setBaud(rate);
+	});
+	if (!_baud)
 	{
-		i++;
-		if( i== bauds_array )
-		{
-			i=0;
-		}
-		//Serial.println(bauds[i]);
-		GPSSerial.updateBaudRate(bauds[i]);
-		delay(50);
-		GPSSerial.flush();
-		temp = getNMEA();
+		end();
+		return;
 	}
-	Serial.print("GPS Current baudrate detected:");
-	Serial.println(bauds[i]);
-
-	setBaud(baud);
-	GPSSerial.updateBaudRate(baud);
-	delay(50);
-	GPSSerial.flush();
-
-	Serial.printf("GPS baudrate updating to %d\r\n",baud);
-	uint32_t timeTemp = millis();
-
-	while(getNMEA() =="0")
-	{
-		if((millis()-timeTemp)<5000)
-		{
-			GPSSerial.updateBaudRate(bauds[i]);
-			delay(50);
-			setBaud(baud);
-			delay(50);
-			GPSSerial.updateBaudRate(baud);
-			delay(50);
-			GPSSerial.flush();
-		}
-		else
-		{
-			break;
-		}
-	}
-
-	if( (millis()-timeTemp)>5000)
-	{
-		GPSSerial.updateBaudRate(bauds[i]);
-		_baud = bauds[i];
-		Serial.printf("GPS baudrate updated failed, use GPS baudrate %d\r\n",_baud);
-	}
-	else
-	{
-		_baud = baud;
-		Serial.print("GPS baudrate updated to ");
-		Serial.println(baud);
-	}
-	
 	delay(10);
 	setmode(MODE_GPS_BEIDOU_GLONASS);
 	delay(10);
@@ -207,12 +159,7 @@ void Air530ZClass::end()
 
 void Air530ZClass::sendcmd(String cmd)
 {
-
-	while(GPSSerial.available())//wait for gps serial idel
-	{
-		GPSSerial.readStringUntil('\r');
-	}
-	GPSSerial.print(cmd);
+	Air530Startup::sendCommand(cmd);
 }
 
 String Air530ZClass::getAll()
