@@ -33,6 +33,9 @@ public:
   bool isJoined() {return itsJoined;};
   void setJoined(bool joined) {itsJoined=joined;}
 
+  // True on local TX completion for unconfirmed uplinks. Confirmed uplinks
+  // also require an ACK. A missing ACK does not prove the packet was lost.
+  // A command-only flush in place of the requested payload returns false.
   bool send(uint8_t datalen, uint8_t *data, uint8_t port, bool confirmed);
 
   void setAdaptiveDR(bool useadr) {itsUseADR=useadr;}  

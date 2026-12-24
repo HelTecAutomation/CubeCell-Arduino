@@ -29,6 +29,7 @@ static uint8_t appKey[] = { 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
 uint16_t userChannelsMask[6]={ 0x00FF,0x0000,0x0000,0x0000,0x0000,0x0000 };
 
 static uint8_t counter=0;
+static uint8_t confirmedRemaining=5;
 
 ///////////////////////////////////////////////////
 //Some utilities for going into low power mode
@@ -94,12 +95,13 @@ void loop()
 
   //Now send the data. The parameters are "data size, data pointer, port, request ack"
   Serial.printf("\nSending packet with counter=%d\n", counter);
-  //Here we send confirmed packed (ACK requested) only for the first five (remember there is a fair use policy)
-  bool requestack=counter<5?true:false;
+  // Request acknowledgements only for the first five packets, even when counter wraps.
+  const bool requestack = confirmedRemaining > 0;
+  if (requestack) confirmedRemaining--;
   if (LoRaWAN.send(1, &counter, 1, requestack)) {
-    Serial.println("Send OK");
+    Serial.println(requestack ? "ACK received" : "Unconfirmed uplink sent");
   } else {
-    Serial.println("Send FAILED");
+    Serial.println(requestack ? "Send failed or no ACK received" : "Send failed");
   }
 }
 
